@@ -1,33 +1,32 @@
-import { ref } from "vue";
-import { defineStore } from "pinia";
+import { ref, watch } from 'vue'
+import { defineStore } from 'pinia'
 
-type AppTheme = "light" | "dark";
-const defaultAppTheme = "light";
+export type AppTheme = 'light' | 'dark'
 
-export const useThemeStore = defineStore("theme", () => {
-  const theme = ref(defaultAppTheme as AppTheme);
-  const localStorageIndex = "app_theme";
+const STORAGE_KEY = 'portfolio_theme'
+const DEFAULT_THEME: AppTheme = 'dark'
 
-  const setInLocalStorage = (theme: AppTheme) => {
-    localStorage.setItem(localStorageIndex, theme);
-  };
+function applyTheme(theme: AppTheme) {
+  document.documentElement.setAttribute('data-theme', theme)
+}
 
-  const getInLocalStorage = (): string => {
-    return localStorage.getItem(localStorageIndex) ?? "";
-  };
+export const useThemeStore = defineStore('theme', () => {
+  const stored = localStorage.getItem(STORAGE_KEY) as AppTheme | null
+  const theme = ref<AppTheme>(stored === 'light' || stored === 'dark' ? stored : DEFAULT_THEME)
 
-  const changeTheme = (newTheme: AppTheme): void => {
-    theme.value = newTheme;
-    setInLocalStorage(newTheme);
-  };
+  applyTheme(theme.value)
 
-  const storagedTheme = getInLocalStorage();
-  if (storagedTheme) {
-    changeTheme(storagedTheme as AppTheme);
+  function setTheme(next: AppTheme) {
+    theme.value = next
+    localStorage.setItem(STORAGE_KEY, next)
+    applyTheme(next)
   }
 
-  return {
-    theme,
-    changeTheme,
-  };
-});
+  function toggleTheme() {
+    setTheme(theme.value === 'dark' ? 'light' : 'dark')
+  }
+
+  watch(theme, (t) => applyTheme(t))
+
+  return { theme, setTheme, toggleTheme }
+})
