@@ -9,54 +9,38 @@ on:
       - main
 
 permissions:
-  contents: read          # Read access to the repository contents
-  pages: write            # Write access for GitHub Pages
-  id-token: write         # Write access for ID token
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: "pages"         # Group to manage concurrent runs
-  cancel-in-progress: false # Do not cancel any in-progress runs
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-    deploy:
-        if: ${{ github.event.workflow_run.conclusion == 'success' }}
-        environment:
-          name: github-pages
-          url: ${{ steps.deployment.outputs.page_url }}
-        runs-on: ubuntu-latest
-        env:
-          ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-        steps:
-          - name: Checkout code
-            uses: actions/checkout@v4
-            with:
-              fetch-depth: 0
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    env:
+      ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
+    steps:
+      - name: Download build artifact from CI
+        uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
 
-          - name: Get the run ID of the last successful CI workflow
-            id: get_run_id
-            run: |
-              CI_RUN_ID=$(gh run list --workflow "Continuous Integration" --json databaseId,status --limit 1 | jq -r '.[0].databaseId')
-              if [ -z "$CI_RUN_ID" ]; then
-                echo "Error: Could not find the last successful CI run."
-                exit 1
-              fi
-              echo "ci_run_id=$CI_RUN_ID" >> $GITHUB_ENV
-            env:
-              GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
 
-          - name: Download build artifact from CI
-            uses: actions/download-artifact@v4
-            with:
-              name: build
-              path: dist
-              github-token: ${{ secrets.ARTIFACT_DEPLOY_TOKEN }}
-              run-id: ${{ env.ci_run_id }}
-
-          - name: Upload build artifact for Continuous Deployment workflow
-            uses: actions/upload-pages-artifact@v3
-            with:
-              path: dist
-
-          - name: Deploy to GitHub Pages
-            id: deployment
-            uses: actions/deploy-pages@v4
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
